@@ -623,24 +623,48 @@
     return 'gob';
   }
   function quake(lv) { const g = $('#game'); g.classList.remove('quake1', 'quake2', 'quake3'); void g.offsetWidth; g.classList.add('quake' + Math.min(3, lv)); setTimeout(() => g.classList.remove('quake' + Math.min(3, lv)), 500); }
-  // 피 자국 그림: img/blood1~6.webp 중 있는 파일만 사용 (첨부받은 그림만 사용)
-  const BLOOD_FILES = []; // 예: ['img/blood1.webp', 'img/blood2.webp'] — 피 자국 그림을 받으면 여기에 추가
-  const BLOOD = [];
-  BLOOD_FILES.forEach(f => { const im = new Image(); im.onload = () => BLOOD.push(im.src); im.src = f; });
-  function splashBlood(r, big, group) {
-    if (!r || !BLOOD.length) return;
-    const n = big ? 2 : 1;
-    for (let i = 0; i < n; i++) {
-      const b = h('img', 'blood');
-      b.src = BLOOD[Math.floor(Math.random() * BLOOD.length)];
-      const sz = r.width * (big ? 1.25 : 0.9) * (0.85 + Math.random() * .3);
-      b.style.width = sz + 'px';
-      b.style.left = (r.left + r.width / 2 - sz / 2 + (Math.random() - .5) * r.width * .3) + 'px';
-      b.style.top = (r.top + r.height * (0.35 + Math.random() * .25) - sz / 2) + 'px';
-      b.style.setProperty('--rot', (Math.random() * 360) + 'deg');
-      $('#fx').appendChild(b);
-      setTimeout(() => b.remove(), 2400);
-    }
+  // 초록 피 자국: 첨부받은 Free Blood Splash(Sova Digital) 스프라이트를 초록으로 바꾼 것
+  const FX = {
+    splash: { src: 'img/gblood_splash.webp', fw: 188, fh: 179, n: 6, px: 75, py: 76 },
+    spurt: { src: 'img/gblood_spurt.webp', fw: 320, fh: 134, n: 6, px: 37, py: 63 },
+    drops: { src: 'img/gblood_drops.webp', fw: 203, fh: 170, n: 18, px: 84, py: 119 }
+  };
+  Object.values(FX).forEach(f => { const im = new Image(); im.src = f.src; });
+  // seq: 재생할 프레임 순서, hold: 마지막 프레임을 남겨 두는 시간(ms)
+  function spriteFx(kind, cx, cy, scale, rot, seq, fps, hold) {
+    const f = FX[kind], w = f.fw * scale, hgt = f.fh * scale;
+    const e = h('div', 'bfx');
+    e.style.width = w + 'px'; e.style.height = hgt + 'px';
+    e.style.left = (cx - f.px * scale) + 'px'; e.style.top = (cy - f.py * scale) + 'px';
+    e.style.transformOrigin = `${f.px * scale}px ${f.py * scale}px`;
+    e.style.transform = `rotate(${rot}deg)`;
+    e.style.backgroundImage = `url(${f.src})`;
+    e.style.backgroundSize = `${w * f.n}px ${hgt}px`;
+    $('#fx').appendChild(e);
+    let k = 0;
+    const show = () => { e.style.backgroundPosition = `${-seq[k] * w}px 0`; };
+    show();
+    const t = setInterval(() => {
+      k++;
+      if (k >= seq.length) {
+        clearInterval(t);
+        if (hold) { setTimeout(() => { e.style.transition = 'opacity .5s'; e.style.opacity = '0'; }, hold); setTimeout(() => e.remove(), hold + 550); }
+        else e.remove();
+        return;
+      }
+      show();
+    }, 1000 / fps);
+  }
+  function splashBlood(r, big) {
+    if (!r) return;
+    const cx = r.left + r.width / 2, cy = r.top + r.height * 0.45;
+    const sc = r.width / 188 * (big ? 1.25 : 0.95);
+    // 1) 튀는 피줄기 (아래에서 맞았으니 위쪽으로)
+    spriteFx('spurt', cx, cy, sc * 0.85, -90 + (Math.random() - .5) * 70, [0, 1, 2, 3, 4, 5], 20, 0);
+    if (big) spriteFx('spurt', cx, cy, sc * 0.8, -90 + (Math.random() < .5 ? -60 : 60), [0, 1, 2, 3, 4, 5], 20, 0);
+    // 2) 몬스터 몸에 묻는 피 자국: 퍼진 뒤 약 2초 남았다가 사라짐
+    spriteFx('splash', cx + (Math.random() - .5) * r.width * .2, cy + (Math.random() - .5) * r.height * .15, sc, Math.random() * 360, [0, 1, 2], 18, 1700);
+    if (big) spriteFx('drops', cx, cy + r.height * .1, sc * 1.1, 0, Array.from({ length: 18 }, (_, i) => i), 24, 0);
   }
   function impact(id, n, willDie) {
     const el = enemyEl(id), r = rectOf(el);
@@ -652,7 +676,7 @@
       if (!willDie) setTimeout(() => SND.play('m_' + g + '_hurt'), 90);
       if (el) { el.classList.remove('impact'); void el.offsetWidth; el.classList.add('impact'); setTimeout(() => el && el.classList.remove('impact'), 600); }
       quake(big ? 2 : 1);
-      splashBlood(r, false, g);
+      splashBlood(r, false);
       if (navigator.vibrate) try { navigator.vibrate(big ? [30, 30, 60] : 40); } catch (x) {}
     } else if (el) anim(el, 'shake');
     if (r) { const f = h('div', 'dmg' + (big ? ' big' : '') + (n === 0 ? ' zero' : ''), n > 0 ? '-' + n : '0'); f.style.left = (r.left + r.width / 2) + 'px'; f.style.top = (r.top + r.height * .42) + 'px'; $('#fx').appendChild(f); setTimeout(() => f.remove(), 1300); }
@@ -705,7 +729,7 @@
         SND.play('kill');
         SND.play(en && en.kind === 'glubb' ? 'm_slime_boss_die' : 'm_' + g + '_die');
         const el = enemyEl(e.id); if (el && !el.classList.contains('dying')) { el.classList.add('dying'); }
-        splashBlood(rectOf(el), true, g);
+        splashBlood(rectOf(el), true);
         if (en && ENEMY[en.kind].boss) { flash(true); quake(3); }
         return 900;
       }
