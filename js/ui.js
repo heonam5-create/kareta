@@ -7,6 +7,7 @@
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const BASE = location.origin + location.pathname;
 
+  let evq = [], evBusy = false;
   const C = { mode: null, seat: 0, S: null, sel: [], targeting: false, adj: 0, lastSeq: -1, net: null, code: null, lobbySeat: 0, msel: [] };
   const myName = () => localStorage.getItem('kareta_name') || '';
 
@@ -64,9 +65,10 @@
       clearTimeout(C.holdT); if (C.hold) C.holdT = setTimeout(releaseHold, 2500);
       C.shown = JSON.parse(JSON.stringify(S.enemies || []));
     }
+    if (fresh && evs.length) evq.push(...evs); // 연출을 먼저 줄 세운 뒤 화면을 그려야 선택창이 연출을 기다림
     if (S.phase === 'lobby') { show('lobby'); renderLobby(); closeModalIf(['result', 'cleared', 'intro', 'p']); }
     else { show('game'); render(); }
-    if (fresh && evs.length) playEvents(evs);
+    if (evq.length && !evBusy) runEv();
   }
   function closeModalIf(keys) { if (keys.includes($('#modal').dataset.k) || (keys.includes('p') && ($('#modal').dataset.k || '').startsWith('p_'))) closeModal(); }
 
@@ -74,7 +76,6 @@
   $('#bSolo').onclick = () => { C.mode = 'solo'; C.seat = 0; C.S = K.newState('solo'); C.lastSeq = -1; C.S.players[0].name = '플레이어 1'; C.S.players[1].name = '플레이어 2'; afterState(); };
   $('#bOnline').onclick = () => startHost();
   $('#bRules').onclick = () => showSummary();
-  $('#bSet').onclick = () => showSettings();
   $('#bBack').onclick = () => { if (C.mode !== 'solo' && !confirm('방에서 나갈까요?')) return; location.href = BASE; };
 
   function startHost(code, restored) {
@@ -140,7 +141,7 @@
     $('#bShare').onclick = share; $('#bCopy').onclick = () => copy(inviteUrl());
   }
   function renderLobby() {
-    const S = C.S; renderRoom();
+    const S = C.S; renderRoom(); soundPanel($('#spLobby'));
     const pl = $('#planets'); pl.innerHTML = '';
     const isHost = C.mode !== 'guest';
     $('#planetWho').textContent = isHost ? '' : '(방장이 고릅니다)';
@@ -410,7 +411,7 @@
       }
       return;
     }
-    if (evBusy && S.phase !== 'intro') { C.modalLater = true; return; }
+    if ((evBusy || evq.length) && S.phase !== 'intro') { C.modalLater = true; return; }
     if (S.phase === 'cleared') {
       if (cur !== 'cleared') {
         const b = modal(`<h3>전투 ${S.fight + 1} 승리!</h3><p>남은 파티 체력: <b>${S.hp}</b> (회복되지 않습니다)</p><p>다음: ${S.fight + 1 === 2 ? '<b>보스전</b>' : '전투 ' + (S.fight + 2)}</p><button class="btn gold" id="mNext">다음 전투로</button>`);
@@ -530,20 +531,30 @@
     if (after) $('#modal').dataset.k = 'summary';
     b.querySelector('#mNo').onclick = () => { closeModal(); if (after) after(); };
   }
+  function soundPanel(box) {
+    box.innerHTML = `<div class="sp-title">배경음 고르기 <small id="spNow"></small></div><div class="trks">${SND.TRACKS.map(t => `<button class="trk" data-t="${t.id}">${t.name}</button>`).join('')}<button class="trk" data-t="0">끄기</button></div>
+      <div class="vol"><span>배경음 크기</span><input type="range" min="0" max="1" step="0.05" class="vB"><b class="vBv"></b></div>
+      <div class="vol"><span>효과음 크기</span><input type="range" min="0" max="1" step="0.05" class="vS"><b class="vSv"></b></div>`;
+    const sync = () => {
+      box.querySelectorAll('.trk').forEach(y => y.classList.toggle('on', +y.dataset.t === SND.vol.track));
+      box.querySelector('.vB').value = SND.vol.bgm; box.querySelector('.vBv').textContent = Math.round(SND.vol.bgm * 100);
+      box.querySelector('.vS').value = SND.vol.sfx; box.querySelector('.vSv').textContent = Math.round(SND.vol.sfx * 100);
+      const t = SND.TRACKS.find(x => x.id === SND.vol.track); box.querySelector('#spNow').textContent = t ? `(지금: ${t.name})` : '(꺼짐)';
+    };
+    box.querySelectorAll('.trk').forEach(x => x.onclick = () => { SND.unlock(); SND.setVol('track', +x.dataset.t); if (+x.dataset.t && SND.vol.bgm === 0) SND.setVol('bgm', .4); sync(); });
+    box.querySelector('.vB').oninput = e => { SND.unlock(); SND.setVol('bgm', +e.target.value); sync(); };
+    box.querySelector('.vS').oninput = e => { SND.setVol('sfx', +e.target.value); sync(); };
+    box.querySelector('.vS').onchange = () => { SND.play('splat'); };
+    sync();
+  }
   function showSettings() {
-    const tr = SND.TRACKS.map(t => `<button class="trk ${SND.vol.track === t.id ? 'on' : ''}" data-t="${t.id}">${t.name}</button>`).join('') + `<button class="trk ${!SND.vol.track ? 'on' : ''}" data-t="0">끄기</button>`;
     const b = modal(`<h3>소리·음악 설정</h3>
-      <div class="sethead">배경음 고르기</div><div class="trks">${tr}</div>
-      <div class="vol"><span>배경음 크기</span><input type="range" min="0" max="1" step="0.05" id="vB" value="${SND.vol.bgm}"><b id="vBv">${Math.round(SND.vol.bgm * 100)}</b></div>
-      <div class="vol"><span>효과음 크기</span><input type="range" min="0" max="1" step="0.05" id="vS" value="${SND.vol.sfx}"><b id="vSv">${Math.round(SND.vol.sfx * 100)}</b></div>
+      <div id="spM"></div>
       <div class="vol"><span>내 이름</span><input id="vN" maxlength="10" value="${esc(myName())}" placeholder="이름" style="flex:1;padding:6px;font-size:15px"></div>
       ${C.mode === 'host' ? `<button class="btn gold" id="mInv">친구 초대 링크 다시 보내기</button>` : ''}
       ${C.mode && C.S && C.S.phase !== 'lobby' && C.mode !== 'guest' ? '<button class="btn red" id="mQuit">게임 포기 (처음으로)</button>' : ''}
       <button class="btn" id="mNo">닫기</button>`);
-    b.querySelectorAll('.trk').forEach(x => x.onclick = () => { SND.unlock(); SND.setVol('track', +x.dataset.t); if (+x.dataset.t && SND.vol.bgm === 0) { SND.setVol('bgm', .4); b.querySelector('#vB').value = .4; b.querySelector('#vBv').textContent = 40; } b.querySelectorAll('.trk').forEach(y => y.classList.toggle('on', y === x)); });
-    b.querySelector('#vS').oninput = e => { SND.setVol('sfx', +e.target.value); b.querySelector('#vSv').textContent = Math.round(e.target.value * 100); };
-    b.querySelector('#vS').onchange = () => SND.play('draw');
-    b.querySelector('#vB').oninput = e => { SND.setVol('bgm', +e.target.value); b.querySelector('#vBv').textContent = Math.round(e.target.value * 100); };
+    soundPanel(b.querySelector('#spM'));
     b.querySelector('#vN').onchange = e => { localStorage.setItem('kareta_name', e.target.value.trim()); };
     if (b.querySelector('#mInv')) b.querySelector('#mInv').onclick = share;
     if (b.querySelector('#mQuit')) b.querySelector('#mQuit').onclick = () => { if (confirm('게임을 포기하고 처음 화면으로 갈까요?')) { if (C.mode === 'host') localStorage.removeItem('kareta_host_' + C.code); location.href = BASE; } };
@@ -641,7 +652,7 @@
     } else if (el) anim(el, 'shake');
     if (r) { const f = h('div', 'dmg' + (big ? ' big' : '') + (n === 0 ? ' zero' : ''), n > 0 ? '-' + n : '0'); f.style.left = (r.left + r.width / 2) + 'px'; f.style.top = (r.top + r.height * .42) + 'px'; $('#fx').appendChild(f); setTimeout(() => f.remove(), 1300); }
   }
-  let evq = [], evBusy = false;
+
   function playEvents(evs) { evq.push(...evs); if (!evBusy) runEv(); }
   function runEv() {
     if (!evq.length) { evBusy = false; if (C.modalLater) { C.modalLater = false; setTimeout(() => { if (!evBusy && C.S && C.S.phase !== 'lobby') phaseModals(C.S, viewSeat()); }, 250); } return; }
@@ -733,6 +744,7 @@
   window.addEventListener('resize', () => { if (C.S && C.S.phase !== 'lobby' && !$('#game').classList.contains('hidden')) renderHand(); });
 
   document.addEventListener('click', e => { const b = e.target.closest('.btn,.ico,.trk,.hint,.adjrow button'); if (b && !b.disabled) SND.play('click'); }, true);
+  soundPanel($('#spTitle')); soundPanel($('#spLobby'));
   // ---------- 시작 ----------
   const q = new URLSearchParams(location.search);
   if (q.get('r')) startGuest(q.get('r').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5));
