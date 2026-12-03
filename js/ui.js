@@ -14,7 +14,7 @@
   let toastT;
   function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
   function banner(m) { const b = $('#banner'); b.innerHTML = ''; b.appendChild(h('div', '', esc(m))); b.classList.remove('hidden'); clearTimeout(b._t); b._t = setTimeout(() => b.classList.add('hidden'), 1400); }
-  function show(id) { ['title', 'lobby', 'game'].forEach(x => $('#' + x).classList.toggle('hidden', x !== id)); window.scrollTo(0, 0); }
+  function show(id) { const was = !$('#' + id).classList.contains('hidden'); ['title', 'lobby', 'game'].forEach(x => $('#' + x).classList.toggle('hidden', x !== id)); if (!was) window.scrollTo(0, 0); }
   function modal(html, cls) { const m = $('#modal'); const b = m.querySelector('.mbox'); b.innerHTML = html; b.className = 'mbox ' + (cls || ''); m.classList.remove('hidden'); return b; }
   function closeModal() {
     $('#modal').classList.add('hidden'); $('#modal').dataset.k = '';
@@ -56,7 +56,14 @@
     const fresh = S.seq !== C.lastSeq;
     const evs = fresh ? S.ev : [];
     C.lastSeq = S.seq;
-    if (fresh) { C.sel = C.sel.filter(c => S.players[viewSeat()].hand.includes(c)); C.targeting = false; }
+    if (fresh) {
+      C.sel = C.sel.filter(c => S.players[viewSeat()].hand.includes(c)); C.targeting = false;
+      // 공격 연출 동안은 맞기 전 모습을 보여 주고, 타격 순간에 실제 결과를 보여 줌
+      const atk = evs.some(e => e.k === 'attack');
+      C.hold = atk && C.shown && S.phase !== 'lobby' ? C.shown : null;
+      clearTimeout(C.holdT); if (C.hold) C.holdT = setTimeout(releaseHold, 2500);
+      C.shown = JSON.parse(JSON.stringify(S.enemies || []));
+    }
     if (S.phase === 'lobby') { show('lobby'); renderLobby(); closeModalIf(['result', 'cleared', 'intro', 'p']); }
     else { show('game'); render(); }
     if (fresh && evs.length) playEvents(evs);
@@ -238,13 +245,21 @@
     return ({ bet: '리볼버 도박: 다음 카드에 거세요', keep: '가질 카드를 고르세요', color: '색을 선언하세요', hilo: '높은 쪽/낮은 쪽을 선언하세요', buddyPick: '동료 손패에서 1장 가져가기', browse: '카드를 고르세요', split: '남은 피해를 나눠 주세요' })[pd.type] || '';
   }
 
+  function releaseHold() {
+    if (!C.hold) return;
+    const before = {}; C.hold.forEach(e => before[e.id] = e);
+    C.hold = null; clearTimeout(C.holdT);
+    C.dying = new Set(C.S.enemies.filter(e => e.dead && before[e.id] && !before[e.id].dead).map(e => e.id));
+    renderEnemies(C.S);
+    C.dying = null;
+  }
   function renderEnemies(S) {
     const box = $('#enemies');
     const seen = new Set([...box.children].map(x => x.dataset.id));
     box.innerHTML = '';
-    S.enemies.forEach(e => {
+    (C.hold || S.enemies).forEach(e => {
       const d = ENEMY[e.kind];
-      const el = h('div', 'enemy' + (d.boss ? ' boss' : '') + (e.dead ? ' dead' : '') + (!seen.has(e.id) && seen.size ? ' born' : ''));
+      const el = h('div', 'enemy' + (d.boss ? ' boss' : '') + (e.dead ? ' dead' : '') + (C.dying && C.dying.has(e.id) ? ' dying' : '') + (!seen.has(e.id) && seen.size ? ' born' : ''));
       el.dataset.id = e.id;
       const a = e.dead ? null : K.previewAtk(S, e);
       el.innerHTML = `<img src="img/${d.img}.webp" alt="${d.name}">` +
@@ -275,6 +290,7 @@
     const W = Math.min(window.innerWidth, 520) - 16, cw = window.innerWidth <= 380 ? 60 : 70;
     const ov = hand.length > 1 ? Math.min(4, (W - cw) / (hand.length - 1) - cw) : 0;
     const mode = selMode();
+    box.classList.toggle('tight', ov < -cw * 0.42);
     hand.forEach((c, i) => {
       const e = cardEl(c, C.sel.includes(c) ? 'sel' : '');
       if (i) e.style.marginLeft = ov + 'px';
@@ -394,6 +410,7 @@
       }
       return;
     }
+    if (evBusy && S.phase !== 'intro') { C.modalLater = true; return; }
     if (S.phase === 'cleared') {
       if (cur !== 'cleared') {
         const b = modal(`<h3>전투 ${S.fight + 1} 승리!</h3><p>남은 파티 체력: <b>${S.hp}</b> (회복되지 않습니다)</p><p>다음: ${S.fight + 1 === 2 ? '<b>보스전</b>' : '전투 ' + (S.fight + 2)}</p><button class="btn gold" id="mNext">다음 전투로</button>`);
@@ -577,14 +594,57 @@
       const e = cardEl(c, 'fly'); e.style.left = r.left + 'px'; e.style.top = r.top + 'px';
       $('#fx').appendChild(e);
       setTimeout(() => { e.style.left = (t.left + t.width / 2 - 31 + (i - cards.length / 2) * 8) + 'px'; e.style.top = (t.top + t.height / 2 - 45) + 'px'; e.style.transform = `rotate(${(i - 2) * 12}deg) scale(.7)`; }, 20 + i * 40);
-      setTimeout(() => { e.style.opacity = '0'; }, 520 + i * 40);
+      setTimeout(() => { e.style.transition = 'all .35s ease-out'; e.style.transform = `translate(${(Math.random() - .5) * 140}px,${-30 - Math.random() * 60}px) rotate(${(Math.random() - .5) * 200}deg) scale(.4)`; e.style.opacity = '0'; }, 500 + i * 30);
       setTimeout(() => e.remove(), 1000);
     });
+  }
+  // ---------- 타격감 ----------
+  function mGroup(kind) {
+    if (kind === 'blobO' || kind === 'blobG' || kind === 'glubb') return 'slime';
+    if (kind === 'brain' || kind === 'helm') return 'bot';
+    if (kind === 'dragon') return 'drag';
+    if (kind === 'robo' || kind === 'pboss') return 'boss';
+    return 'gob';
+  }
+  function quake(lv) { const g = $('#game'); g.classList.remove('quake1', 'quake2', 'quake3'); void g.offsetWidth; g.classList.add('quake' + Math.min(3, lv)); setTimeout(() => g.classList.remove('quake' + Math.min(3, lv)), 500); }
+  // 피 자국 그림: img/blood1~6.webp 중 있는 파일만 사용 (첨부받은 그림만 사용)
+  const BLOOD_FILES = []; // 예: ['img/blood1.webp', 'img/blood2.webp'] — 피 자국 그림을 받으면 여기에 추가
+  const BLOOD = [];
+  BLOOD_FILES.forEach(f => { const im = new Image(); im.onload = () => BLOOD.push(im.src); im.src = f; });
+  function splashBlood(r, big, group) {
+    if (!r || !BLOOD.length) return;
+    const n = big ? 2 : 1;
+    for (let i = 0; i < n; i++) {
+      const b = h('img', 'blood');
+      b.src = BLOOD[Math.floor(Math.random() * BLOOD.length)];
+      const sz = r.width * (big ? 1.25 : 0.9) * (0.85 + Math.random() * .3);
+      b.style.width = sz + 'px';
+      b.style.left = (r.left + r.width / 2 - sz / 2 + (Math.random() - .5) * r.width * .3) + 'px';
+      b.style.top = (r.top + r.height * (0.35 + Math.random() * .25) - sz / 2) + 'px';
+      b.style.setProperty('--rot', (Math.random() * 360) + 'deg');
+      $('#fx').appendChild(b);
+      setTimeout(() => b.remove(), 2400);
+    }
+  }
+  function impact(id, n, willDie) {
+    const el = enemyEl(id), r = rectOf(el);
+    const en = C.S.enemies.find(x => x.id === id); const g = en ? mGroup(en.kind) : 'gob';
+    const big = n >= 6;
+    SND.play(big ? 'power' : 'place');
+    if (n > 0) {
+      SND.play('splat', { vol: .9 });
+      if (!willDie) setTimeout(() => SND.play('m_' + g + '_hurt'), 90);
+      if (el) { el.classList.remove('impact'); void el.offsetWidth; el.classList.add('impact'); setTimeout(() => el && el.classList.remove('impact'), 600); }
+      quake(big ? 2 : 1);
+      splashBlood(r, false, g);
+      if (navigator.vibrate) try { navigator.vibrate(big ? [30, 30, 60] : 40); } catch (x) {}
+    } else if (el) anim(el, 'shake');
+    if (r) { const f = h('div', 'dmg' + (big ? ' big' : '') + (n === 0 ? ' zero' : ''), n > 0 ? '-' + n : '0'); f.style.left = (r.left + r.width / 2) + 'px'; f.style.top = (r.top + r.height * .42) + 'px'; $('#fx').appendChild(f); setTimeout(() => f.remove(), 1300); }
   }
   let evq = [], evBusy = false;
   function playEvents(evs) { evq.push(...evs); if (!evBusy) runEv(); }
   function runEv() {
-    if (!evq.length) { evBusy = false; return; }
+    if (!evq.length) { evBusy = false; if (C.modalLater) { C.modalLater = false; setTimeout(() => { if (!evBusy && C.S && C.S.phase !== 'lobby') phaseModals(C.S, viewSeat()); }, 250); } return; }
     evBusy = true;
     const e = evq.shift();
     const d = doEv(e);
@@ -594,7 +654,11 @@
     const S = C.S, vs = viewSeat();
     switch (e.k) {
       case 'shuffle': SND.play('shuffle'); return 250;
-      case 'fight': SND.play('deal'); return 200;
+      case 'fight': {
+        SND.play('deal');
+        if (S.fight === 2) { const b = S.enemies.find(x => ENEMY[x.kind].boss); const g = b ? mGroup(b.kind) : 'boss'; setTimeout(() => SND.play(g === 'slime' ? 'm_slime_atk' : g === 'drag' ? 'm_drag_hurt' : 'm_boss_enter'), 300); }
+        return 200;
+      }
       case 'draw': {
         SND.play(e.n > 2 ? 'deal' : 'draw');
         if (e.w === vs) { const hs = S.players[vs].hand.slice(-e.n); document.querySelectorAll('#hand .pc').forEach(x => { if (hs.includes(x.dataset.c)) anim(x, 'newcard'); }); }
@@ -613,12 +677,32 @@
         return 480;
       }
       case 'armor': SND.play('armor'); floatAt(rectOf(enemyEl(e.id)), '갑옷!', 'info'); return 250;
-      case 'hit': SND.play(e.n >= 6 ? 'power' : 'place'); anim(enemyEl(e.id), 'shake'); floatAt(rectOf(enemyEl(e.id)), '-' + e.n); return 380;
-      case 'kill': SND.play('kill'); return 350;
+      case 'hit': {
+        releaseHold();
+        const willDie = evq.some(x => x.k === 'kill' && x.id === e.id);
+        impact(e.id, e.n, willDie);
+        return willDie ? 260 : 560;
+      }
+      case 'kill': {
+        const en = S.enemies.find(x => x.id === e.id);
+        const g = en ? mGroup(en.kind) : 'gob';
+        SND.play('kill');
+        SND.play(en && en.kind === 'glubb' ? 'm_slime_boss_die' : 'm_' + g + '_die');
+        const el = enemyEl(e.id); if (el && !el.classList.contains('dying')) { el.classList.add('dying'); }
+        splashBlood(rectOf(el), true, g);
+        if (en && ENEMY[en.kind].boss) { flash(true); quake(3); }
+        return 900;
+      }
       case 'split': SND.play('split'); e.kids.forEach(k => anim(enemyEl(k), 'born')); return 400;
       case 'spawn': SND.play('spawn'); anim(enemyEl(e.id), 'born'); floatAt(rectOf(enemyEl(e.id)), '+1 슬라임', 'info'); return 350;
       case 'explode': SND.play('explode'); flash(true); floatAt(rectOf(enemyEl(e.id)), '폭발!', 'info'); return 400;
-      case 'eatk': anim(enemyEl(e.id), 'lunge'); if (e.n > 0) SND.play('hit'); return 420;
+      case 'eatk': {
+        const en = S.enemies.find(x => x.id === e.id); const g = en ? mGroup(en.kind) : 'gob';
+        anim(enemyEl(e.id), 'lunge');
+        SND.play(g === 'slime' ? 'm_slime_atk' : g === 'gob' ? 'm_gob_atk' : g === 'bot' ? 'm_bot_hurt' : g === 'drag' ? 'm_drag_hurt' : 'm_boss_hurt', { vol: .7 });
+        if (e.n > 0) setTimeout(() => { SND.play('hit'); quake(1); }, 220);
+        return 650;
+      }
       case 'hurt': flash(); anim($('#top'), 'shake'); floatAt(rectOf('#hpText'), '-' + e.n); if (navigator.vibrate) try { navigator.vibrate(60); } catch (x) {} return 300;
       case 'heal': SND.play('heal'); floatAt(rectOf('#hpText'), '+' + e.n, 'heal'); return 400;
       case 'dice': {

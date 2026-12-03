@@ -1,6 +1,6 @@
 // 효과음·배경음 (사용자가 첨부한 파일만 사용)
 (function (G) {
-  const NAMES = ['shuffle', 'deal', 'draw', 'flip', 'select', 'discard', 'attack', 'place', 'power', 'kill', 'skill', 'armor', 'hit', 'explode', 'heal', 'dice', 'turn', 'endturn', 'reveal', 'click', 'toggle', 'error', 'notify', 'ok', 'fail', 'split', 'spawn', 'plunder', 'give', 'clear', 'win', 'lose', 'swap'];
+  const NAMES = ['shuffle', 'deal', 'draw', 'flip', 'select', 'discard', 'attack', 'place', 'power', 'kill', 'skill', 'armor', 'hit', 'explode', 'heal', 'dice', 'turn', 'endturn', 'reveal', 'click', 'toggle', 'error', 'notify', 'ok', 'fail', 'split', 'spawn', 'plunder', 'give', 'clear', 'win', 'lose', 'swap', 'splat', 'm_slime_hurt', 'm_slime_die', 'm_slime_atk', 'm_slime_boss_die', 'm_gob_hurt', 'm_gob_die', 'm_gob_atk', 'm_bot_hurt', 'm_bot_die', 'm_drag_hurt', 'm_drag_die', 'm_boss_hurt', 'm_boss_die', 'm_boss_enter'];
   const TRACKS = [
     { id: 1, name: '던전 1' }, { id: 2, name: '던전 2' }, { id: 3, name: '던전 3' }, { id: 4, name: '던전 4' }, { id: 5, name: '던전 5' }
   ];
@@ -15,7 +15,7 @@
     if (ctx.state === 'suspended') ctx.resume();
     if (!loading) {
       loading = true;
-      NAMES.forEach(n => fetch('snd/' + n + '.mp3?v=2').then(r => r.arrayBuffer()).then(a => new Promise((ok, no) => ctx.decodeAudioData(a, ok, no))).then(b => buf[n] = b).catch(() => {}));
+      NAMES.forEach(n => fetch('snd/' + n + '.mp3?v=3').then(r => r.arrayBuffer()).then(a => new Promise((ok, no) => ctx.decodeAudioData(a, ok, no))).then(b => buf[n] = b).catch(() => {}));
     }
     unlocked = true;
     startBgm();
