@@ -60,7 +60,7 @@
     if (fresh) {
       C.sel = C.sel.filter(c => S.players[viewSeat()].hand.includes(c)); C.targeting = false;
       // 공격 연출 동안은 맞기 전 모습을 보여 주고, 타격 순간에 실제 결과를 보여 줌
-      const atk = evs.some(e => e.k === 'attack');
+      const atk = evs.some(e => e.k === 'attack' || e.k === 'hit');
       C.hold = atk && C.shown && S.phase !== 'lobby' ? C.shown : null;
       clearTimeout(C.holdT); if (C.hold) C.holdT = setTimeout(releaseHold, 2500);
       C.shown = JSON.parse(JSON.stringify(S.enemies || []));
@@ -411,7 +411,12 @@
       }
       return;
     }
-    if ((evBusy || evq.length) && S.phase !== 'intro') { C.modalLater = true; return; }
+    if ((evBusy || evq.length) && S.phase !== 'intro') {
+      // 이미 끝난 선택창(예: 분열 피해 나누기)은 먼저 닫아서 연출이 보이게
+      const want = pd ? 'p_' + pd.type + '_' + S.seq : '';
+      if (cur.startsWith('p_') && cur !== want) { $('#modal').classList.add('hidden'); $('#modal').dataset.k = ''; }
+      C.modalLater = true; return;
+    }
     if (S.phase === 'cleared') {
       if (cur !== 'cleared') {
         const b = modal(`<h3>전투 ${S.fight + 1} 승리!</h3><p>남은 파티 체력: <b>${S.hp}</b> (회복되지 않습니다)</p><p>다음: ${S.fight + 1 === 2 ? '<b>보스전</b>' : '전투 ' + (S.fight + 2)}</p><button class="btn gold" id="mNext">다음 전투로</button>`);
