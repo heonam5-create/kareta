@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>카레타 KARETA — 2인 협동 포커 던전</title>
+<meta name="description" content="친구와 둘이 포커 족보로 몬스터를 물리치는 협동 카드게임! 링크를 누르면 바로 함께 시작합니다.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="카레타 KARETA — 친구와 2인 협동 카드게임">
+<meta property="og:description" content="포커 족보로 행성의 몬스터를 물리치자! 링크를 누르면 바로 같이 시작합니다.">
+<meta property="og:image" content="https://heonam5-create.github.io/kareta/og.jpg">
+<meta property="og:url" content="https://heonam5-create.github.io/kareta/">
+<meta name="theme-color" content="#22263f">
+<link rel="icon" href="img/por_krahlah.webp">
+<link rel="stylesheet" href="css/style.css?v=1">
+</head>
+<body>
+<div id="app">
+  <!-- 타이틀 -->
+  <section id="title" class="screen">
+    <img class="logo" src="img/logo.webp" alt="KARETA">
+    <div class="subtitle">둘이서 포커 족보로 몬스터를 물리치는<br><b>협동 카드게임</b></div>
+    <div class="portraits">
+      <img src="img/por_bumpar.webp" alt=""><img src="img/por_knyvel.webp" alt=""><img src="img/por_krahlah.webp" alt=""><img src="img/por_siklopf.webp" alt="">
+    </div>
+    <div id="joinInfo" class="joininfo hidden"></div>
+    <div class="menu" id="titleMenu">
+      <button class="btn big gold" id="bOnline">친구 초대해서 온라인 협동</button>
+      <button class="btn big" id="bSolo">한 기기로 2명 플레이</button>
+      <button class="btn" id="bRules">게임 방법</button>
+      <button class="btn" id="bSet">소리 설정</button>
+    </div>
+    <div class="credit">원작 KARETA · Made by Reebalt (프린트앤플레이) · 한글판</div>
+  </section>
+
+  <!-- 로비 -->
+  <section id="lobby" class="screen hidden">
+    <div class="lobbyhead">
+      <button class="btn small" id="bBack">← 처음으로</button>
+      <div id="roomBox"></div>
+    </div>
+    <h2>1. 행성 고르기 <small id="planetWho"></small></h2>
+    <div id="planets" class="planets"></div>
+    <div id="planetText" class="paper ptext"></div>
+    <h2>2. 캐릭터 고르기</h2>
+    <div id="seats" class="seats"></div>
+    <div id="chars" class="chars"></div>
+    <button class="btn big gold" id="bStart">모험 시작!</button>
+    <div id="lobbyMsg" class="lobbymsg"></div>
+  </section>
+
+  <!-- 게임 -->
+  <section id="game" class="screen hidden">
+    <header id="top">
+      <div class="where"><b id="gPlanet"></b> <span id="gFight"></span></div>
+      <div class="hpwrap"><div class="hpbar"><div id="hpFill"></div></div><span id="hpText"></span></div>
+      <div class="piles"><span id="gDeck"></span><span id="gDisc"></span></div>
+      <div class="topbtns"><button class="ico" id="bLog">기록</button><button class="ico" id="bHelp">규칙</button><button class="ico" id="bMenu">설정</button></div>
+    </header>
+    <div id="netWarn" class="netwarn hidden"></div>
+    <section id="enemies"></section>
+    <div id="ebar"></div>
+    <section id="buddy"></section>
+    <section id="status"><div id="msg"></div><div id="reveal"></div></section>
+    <section id="prompt" class="hidden"></section>
+    <section id="me"></section>
+    <section id="hand"></section>
+    <section id="actions"></section>
+  </section>
+</div>
+<div id="fx"></div>
+<div id="banner" class="hidden"></div>
+<div id="modal" class="hidden"><div class="mbox"></div></div>
+<div id="toast"></div>
+<script src="vendor/peerjs.min.js"></script>
+<script src="js/engine.js?v=1"></script>
+<script src="js/audio.js?v=1"></script>
+<script src="js/net.js?v=1"></script>
+<script src="js/ui.js?v=1"></script>
+</body>
+</html>
