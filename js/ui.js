@@ -445,16 +445,45 @@
     md.dataset.k = key;
     const ref = pd.ref ? `<div class="bigcard">${cardEl(pd.ref).outerHTML}</div>` : '';
     if (pd.type === 'bet') {
+      const won = (pd.hist || []).length - 1 - pd.strikes;
+      if ((pd.hist || []).length === 1 && C.betIntro !== S.seq) {
+        const b = modal(`<h3>리볼버 도박 — 이렇게 해요</h3>
+          <div class="rulebox">
+            <p><b>1.</b> 덱에서 카드 1장을 뽑았어요. 이 카드가 <b>기준 카드</b>예요.</p>
+            <p><b>2.</b> 다음에 나올 카드가 기준 카드보다 <b>높을지, 낮을지</b> 맞혀 보세요. (같은 숫자면 어느 쪽이든 맞힌 걸로 쳐요)</p>
+            <p><b>3.</b> <span class="good">맞히면 그 카드 1장을 가져와요!</span> 맞힐 때마다 1장씩 늘어나요.</p>
+            <p><b>4.</b> <span class="bad">틀리면 그 카드는 버리고 실패 1번.</span> 방금 나온 카드가 새 기준 카드가 돼요.</p>
+            <p><b>5.</b> <b>2번 틀리면 끝</b>나요. 손패가 7장보다 많으면 7장으로 맞춰요.</p>
+            <p class="tip">요령: 기준 카드가 낮으면(2~6) "높다", 높으면(10~A) "낮다"가 유리해요. 숫자 순서는 2 &lt; 3 … 10 &lt; J &lt; Q &lt; K &lt; A</p>
+          </div>
+          <p>첫 기준 카드:</p>${ref}
+          <button class="btn gold" id="bGo">시작하기</button>`);
+        b.querySelector('#bGo').onclick = () => { C.betIntro = S.seq; $('#modal').dataset.k = ''; phaseModals(C.S, viewSeat()); };
+        return;
+      }
       const hist = (pd.hist || []).slice(-7, -1).map(c => cardEl(c).outerHTML).join('');
-      const b = modal(`<h3>리볼버 도박 — 실패 ${pd.strikes}/2</h3>${hist ? `<div class="grid">${hist}</div>` : ''}<p>기준 카드 (A가 가장 높음):</p>${ref}<p>다음 카드가 기준 카드보다…</p><div class="row"><button class="btn gold" id="bHi">높거나 같다 ▲</button><button class="btn gold" id="bLo">낮거나 같다 ▼</button></div>`);
+      const b = modal(`<h3>리볼버 도박</h3>
+        <div class="betstat"><span class="good">획득 ${won}장</span><span class="bad">실패 ${pd.strikes}/2</span></div>
+        <p class="ruleline">맞히면 그 카드 1장 획득 · 틀리면 실패 1번 · 2번 틀리면 끝</p>
+        ${hist ? `<p><small>지금까지 나온 카드</small></p><div class="grid">${hist}</div>` : ''}
+        <p>기준 카드:</p>${ref}<p>다음 카드는 이 카드보다…</p>
+        <div class="row"><button class="btn gold" id="bHi">높다 ▲<br><small>(같아도 정답)</small></button><button class="btn gold" id="bLo">낮다 ▼<br><small>(같아도 정답)</small></button></div>`);
       b.querySelector('#bHi').onclick = () => send({ type: 'bet', hi: true });
       b.querySelector('#bLo').onclick = () => send({ type: 'bet', hi: false });
     } else if (pd.type === 'hilo') {
-      const b = modal(`<h3>편식쟁이의 사냥 — ${pd.x}장</h3><p>공개한 카드 (이 카드는 버립니다):</p>${ref}<p>이 카드보다 어떤 카드를 찾을까요? (같은 숫자는 제외, A가 가장 높음)</p><div class="row"><button class="btn gold" id="bHi">더 높은 카드</button><button class="btn gold" id="bLo">더 낮은 카드</button></div>`);
+      const b = modal(`<h3>편식쟁이의 사냥 — ${pd.x}장 찾기</h3>
+        <div class="rulebox">
+          <p><b>1.</b> 아래 카드보다 <b>높은 카드</b>를 찾을지, <b>낮은 카드</b>를 찾을지 고르세요.</p>
+          <p><b>2.</b> 덱을 1장씩 뒤집어서 <span class="good">고른 쪽에 맞는 카드가 나오면 1장씩 가져와요.</span></p>
+          <p><b>3.</b> <b>${pd.x}장</b>을 모을 때까지 계속 뒤집어요. 맞지 않는 카드와 같은 숫자는 버려요.</p>
+          <p class="tip">요령: 이 카드가 낮으면 "높은 카드", 높으면 "낮은 카드"를 고르면 빨리 모여요. (2 &lt; … &lt; 10 &lt; J &lt; Q &lt; K &lt; A)</p>
+        </div>
+        <p>기준 카드 (이 카드는 버려요):</p>${ref}
+        <div class="row"><button class="btn gold" id="bHi">더 높은 카드 ▲</button><button class="btn gold" id="bLo">더 낮은 카드 ▼</button></div>`);
       b.querySelector('#bHi').onclick = () => send({ type: 'hilo', hi: true });
       b.querySelector('#bLo').onclick = () => send({ type: 'hilo', hi: false });
     } else if (pd.type === 'color') {
-      const b = modal(`<h3>실타래 풀기 — ${pd.x}장</h3><p>선언한 색의 카드가 ${pd.x}장 나올 때까지 덱을 공개합니다.</p><div class="row"><button class="btn red" id="bR">빨강 ♥♦</button><button class="btn" id="bB" style="background:#2b2b3a;color:#fff">검정 ♣♠</button></div>`);
+      const b = modal(`<h3>실타래 풀기 — ${pd.x}장</h3><div class="rulebox"><p><b>1.</b> 빨강(♥♦)과 검정(♣♠) 중 하나를 고르세요.</p><p><b>2.</b> 덱을 1장씩 뒤집어서 <span class="good">고른 색이 나오면 1장씩 가져와요.</span></p><p><b>3.</b> <b>${pd.x}장</b>을 모을 때까지 계속하고, 다른 색은 버려요.</p></div><div class="row"><button class="btn red" id="bR">빨강 ♥♦</button><button class="btn" id="bB" style="background:#2b2b3a;color:#fff">검정 ♣♠</button></div>`);
       b.querySelector('#bR').onclick = () => send({ type: 'color', red: true });
       b.querySelector('#bB').onclick = () => send({ type: 'color', red: false });
     } else if (pd.type === 'keep' || pd.type === 'browse' || pd.type === 'buddyPick') {
