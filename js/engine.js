@@ -63,7 +63,7 @@
     2: '파티 체력 5 회복',
     3: '모든 적의 공격 피해가 1씩 줄어듭니다',
     4: '공격할 때 피해를 1 늘리거나 줄일 수 있습니다',
-    5: '각 플레이어가 다른 캐릭터의 드로우 엔진을 1번 쓸 수 있습니다',
+    5: '각 플레이어가 다른 캐릭터의 카드 다시뽑기를 1번 쓸 수 있습니다',
     6: '거대 로보가 0 피해를 주는 차례가 1번 더 생깁니다'
   };
 
@@ -340,7 +340,7 @@
     checkClear(S);
   }
 
-  // ---------- 공개 (드로우 엔진) ----------
+  // ---------- 공개 (카드 다시뽑기) ----------
   function revealUntil(S, w, x, pred) {
     const got = [], miss = [], shown = [];
     let guard = 0;
@@ -369,7 +369,7 @@
     const p = P(S, w), h = p.hand;
     const c = CHARS[which];
     S.lastReveal = [];
-    log(S, `${nm(S, w)}: 드로우 엔진 「${c.de}」${viaToken ? ' (부품 5)' : ''}`);
+    log(S, `${nm(S, w)}: 카드 다시뽑기 「${c.de}」${viaToken ? ' (부품 5)' : ''}`);
     ev(S, { k: 'skill', w, de: which });
     const base = { who: w, de: which, cancel: true, token: !!viaToken };
     if (which === 'bumpar') { const n = Math.min(4, h.length); S.pending = Object.assign(base, { type: 'sel', purpose: 'b_disc', min: n, max: n, title: `버릴 카드 ${n}장을 고르세요` }); }
@@ -512,7 +512,7 @@
     const pd = S.pending;
     if (pd) {
       if (pd.who !== w) return `${nm(S, pd.who)}의 선택을 기다리는 중입니다`;
-      if (a.type === 'cancel' && pd.cancel && pd.type === 'sel') { const wasDE = pd.purpose !== 'trim'; S.pending = null; log(S, wasDE ? '드로우 엔진 취소' : '턴 종료 취소'); return null; }
+      if (a.type === 'cancel' && pd.cancel && pd.type === 'sel') { const wasDE = pd.purpose !== 'trim'; S.pending = null; log(S, wasDE ? '카드 다시뽑기 취소' : '턴 종료 취소'); return null; }
       if (a.type === 'sel' && pd.type === 'sel') { const e = onSel(S, w, a.cards || []); if (e) return e; checkClear(S); return null; }
       if (a.type === 'bet' && pd.type === 'bet') {
         const c = topCard(S);
@@ -582,14 +582,14 @@
         if (!CHARS[a.which] || a.which === p.ch) return '다른 캐릭터를 고르세요';
         return startDE(S, w, a.which, true);
       }
-      if (S.t.de) return '드로우 엔진은 차례마다 1번만 쓸 수 있습니다';
-      if (S.t.dm) return '필사의 수단을 쓴 차례에는 드로우 엔진을 쓸 수 없습니다';
+      if (S.t.de) return '카드 다시뽑기는 차례마다 1번만 쓸 수 있습니다';
+      if (S.t.dm) return '필사의 수단을 쓴 차례에는 카드 다시뽑기를 쓸 수 없습니다';
       return startDE(S, w, p.ch, false);
     }
     if (a.type === 'dm') {
       if (p.dmUsed) return '필사의 수단은 전투마다 1번만 쓸 수 있습니다';
       if (S.hp > 10) return '파티 체력이 10 이하일 때만 쓸 수 있습니다';
-      if (S.t.de) return '드로우 엔진을 쓴 차례에는 쓸 수 없습니다';
+      if (S.t.de) return '카드 다시뽑기를 쓴 차례에는 쓸 수 없습니다';
       startDM(S, w); checkClear(S); return null;
     }
     if (a.type === 'end') { trimOrDone(S, w, 'endturn'); return null; }

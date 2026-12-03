@@ -166,7 +166,7 @@
       const owner = S.players.findIndex(p => p.ch === k);
       const e = h('div', 'char' + (owner === me ? ' mine' : owner >= 0 ? ' taken' : ''),
         `<img src="img/por_${k}.webp" alt="">${owner >= 0 ? `<div class="tag">${C.mode === 'solo' ? '플레이어 ' + (owner + 1) : owner === C.seat ? '나' : '친구'}</div>` : ''}
-        <div class="ci"><b>${c.title} ${c.name}</b><br>공격: <b>${c.handName}</b> → ${c.dmg} 피해<br>드로우 엔진: ${c.de}<br>필사의 수단: ${c.dm}</div>`);
+        <div class="ci"><b>${c.title} ${c.name}</b><br>공격: <b>${c.handName}</b> → ${c.dmg} 피해<br>카드 다시뽑기: ${c.de}<br>필사의 수단: ${c.dm}</div>`);
       e.onclick = () => {
         if (owner >= 0 && owner !== me) return toast('동료가 이미 고른 캐릭터입니다');
         const a = { type: 'pick', ch: k }; if (C.mode === 'solo') { a.seat = me; a.seatOverride = 0; }
@@ -345,7 +345,7 @@
       if (al.length === 1) return doAttack(al[0].id);
       C.targeting = true; renderEnemies(S); $('#msg').innerHTML = statusText(S, viewSeat()); SND.play('flip');
     };
-    const bD = h('button', 'btn', `드로우 엔진<small>${S.t.de ? '사용함' : ch.de}</small>`);
+    const bD = h('button', 'btn', `카드 다시뽑기<small>${S.t.de ? '사용함' : ch.de}</small>`);
     bD.disabled = !free || S.t.de || S.t.dm;
     bD.onclick = () => confirmSkill('de');
     const dmOk = free && !p.dmUsed && S.hp <= 10 && !S.t.de;
@@ -362,7 +362,7 @@
       box.appendChild(r);
     }
     if (free && S.upg.includes(5) && !p.eng5) {
-      const r = h('div', 'adjrow'); const b = h('button', '', '부품 5: 다른 캐릭터의 드로우 엔진 1회 사용');
+      const r = h('div', 'adjrow'); const b = h('button', '', '부품 5: 다른 캐릭터의 카드 다시뽑기 1회 사용');
       b.onclick = () => pickOtherDE(p.ch); r.appendChild(b); box.appendChild(r);
     }
   }
@@ -375,14 +375,14 @@
   }
   function confirmSkill(kind) {
     const S = C.S, p = S.players[K.cur(S)], c = CHARS[p.ch];
-    const b = modal(`<h3>${kind === 'de' ? '드로우 엔진' : '필사의 수단'}: ${kind === 'de' ? c.de : c.dm}</h3><div class="skillbox">${esc(kind === 'de' ? c.deText : c.dmText)}</div>
-      <p><small>${kind === 'de' ? '차례마다 1번. 쓰면 이번 차례에는 필사의 수단을 쓸 수 없습니다.' : '전투마다 1번, 파티 체력 10 이하일 때. 쓰면 이번 차례에는 드로우 엔진을 쓸 수 없습니다.'}</small></p>
+    const b = modal(`<h3>${kind === 'de' ? '카드 다시뽑기' : '필사의 수단'}: ${kind === 'de' ? c.de : c.dm}</h3><div class="skillbox">${esc(kind === 'de' ? c.deText : c.dmText)}</div>
+      <p><small>${kind === 'de' ? '차례마다 1번. 쓰면 이번 차례에는 필사의 수단을 쓸 수 없습니다.' : '전투마다 1번, 파티 체력 10 이하일 때. 쓰면 이번 차례에는 카드 다시뽑기를 쓸 수 없습니다.'}</small></p>
       <div class="row"><button class="btn gold" id="mGo">사용하기</button><button class="btn" id="mNo">닫기</button></div>`);
     b.querySelector('#mGo').onclick = () => { closeModal(); C.sel = []; send({ type: kind }); };
     b.querySelector('#mNo').onclick = closeModal;
   }
   function pickOtherDE(mine) {
-    const b = modal('<h3>부품 5: 어떤 드로우 엔진을 쓸까요?</h3><div id="odl"></div><button class="btn" id="mNo">닫기</button>');
+    const b = modal('<h3>부품 5: 어떤 카드 다시뽑기를 쓸까요?</h3><div id="odl"></div><button class="btn" id="mNo">닫기</button>');
     Object.entries(CHARS).filter(([k]) => k !== mine).forEach(([k, c]) => {
       const x = h('button', 'btn', `${c.name} — ${c.de}`); x.onclick = () => { closeModal(); C.sel = []; send({ type: 'de', token: true, which: k }); };
       b.querySelector('#odl').appendChild(x);
@@ -502,7 +502,7 @@
     const c = CHARS[ch]; if (!c) return;
     const used = seat !== undefined && C.S && C.S.players[seat].dmUsed;
     const b = modal(`<h3>${c.title} ${c.name}</h3><div class="cols"><img src="img/${used ? 'used_' : 'char_'}${ch}.webp"><div><p>공격 족보: <b>${c.handName}</b><br><small>${HANDTEXT[c.hand]}</small><br>피해: <b>${c.dmg}</b> + 그림카드(J·Q·K) 1장당 +1</p></div></div>
-      <div class="skillbox"><b>드로우 엔진 「${c.de}」</b> (차례마다 1번)\n${esc(c.deText)}</div>
+      <div class="skillbox"><b>카드 다시뽑기 「${c.de}」</b> (차례마다 1번)\n${esc(c.deText)}</div>
       <div class="skillbox"><b>필사의 수단 「${c.dm}」</b> (전투마다 1번, 체력 10 이하)${used ? ' — 이번 전투에 사용함' : ''}\n${esc(c.dmText)}</div><button class="btn" id="mNo">닫기</button>`);
     b.querySelector('#mNo').onclick = closeModal;
   }
@@ -526,7 +526,7 @@
     <p><b>캐릭터</b>마다 찾는 족보가 다릅니다.<br>붐파르: 투 페어(4장) 4피해 · 크니벨: 트리플(3장) 3피해 · 크라-라: 플러시(5장) 5피해 · 시클롭프: 스트레이트(5장) 5피해<br>공격에 쓴 카드 중 <b>그림카드(J·Q·K) 1장당 +1 피해</b>. A는 K보다 높지만 A-2-3-4-5 스트레이트도 됩니다.</p>
     <p><b>진행</b>: 행성을 고르고 전투 1 → 전투 2 → 보스전. 보스를 쓰러뜨리면 승리! 전투 사이에 체력은 회복되지 않습니다.</p>
     <p><b>전투 시작</b>: 덱을 섞고, 각자 1장씩 공개해 높은 사람이 먼저 합니다. 각자 6장을 받고, 원하면 손패를 맞바꿀 수 있습니다.</p>
-    <p><b>내 차례</b>: 카드 1장을 뽑고, 원하는 순서로<br>• <b>공격</b> (차례마다 최대 2번): 족보 카드를 내고 적 하나에게 피해. 쓴 장수만큼 다시 뽑습니다. 남은 피해는 다른 적에게 넘어가지 않습니다.<br>• <b>드로우 엔진</b> (차례마다 1번)<br>• <b>필사의 수단</b> (전투마다 1번, 체력 10 이하일 때)<br>드로우 엔진과 필사의 수단은 같은 차례에 함께 쓸 수 없습니다.<br>끝나면 손패를 <b>7장</b>으로 맞추고 차례를 넘깁니다.</p>
+    <p><b>내 차례</b>: 카드 1장을 뽑고, 원하는 순서로<br>• <b>공격</b> (차례마다 최대 2번): 족보 카드를 내고 적 하나에게 피해. 쓴 장수만큼 다시 뽑습니다. 남은 피해는 다른 적에게 넘어가지 않습니다.<br>• <b>카드 다시뽑기</b> (차례마다 1번)<br>• <b>필사의 수단</b> (전투마다 1번, 체력 10 이하일 때)<br>카드 다시뽑기과 필사의 수단은 같은 차례에 함께 쓸 수 없습니다.<br>끝나면 손패를 <b>7장</b>으로 맞추고 차례를 넘깁니다.</p>
     <p><b>몬스터 공격</b>: 두 사람의 차례가 끝나면 살아 있는 모든 적이 공격력만큼 파티 체력을 깎습니다.</p>
     <p>덱이 떨어지면 버린 카드를 섞어 새 덱을 만듭니다.</p>
     <p><b>행성 특수 규칙</b></p>${Object.values(PLANETS).map(p => `<div class="skillbox"><b>${p.name} — ${p.mech}</b>\n${esc(p.text)}</div>`).join('')}
@@ -575,7 +575,7 @@
         <div class="si"><i>내 차례</i><p>① 카드 1장을 자동으로 뽑아요.<br>② 아래 행동을 원하는 순서로 해요.<br>③ <b>턴 종료</b> — 손패가 7장보다 많으면 7장으로 버려요.</p></div>
         <div class="si"><i>공격</i><p>내 캐릭터의 <b>족보</b>를 내면 적 하나에게 피해! 차례마다 <b>최대 2번</b>. 그림카드(J·Q·K) 1장당 <b>+1 피해</b>. 쓴 장수만큼 다시 뽑아요.</p></div>
         <div class="si"><i>족보</i><p>붐파르 <b>투 페어</b>(4장) 4피해 · 크니벨 <b>트리플</b>(3장) 3피해<br>크라-라 <b>플러시</b>(같은 무늬 5장) 5피해 · 시클롭프 <b>스트레이트</b>(연속 5장) 5피해<br><small>A는 가장 높지만 A-2-3-4-5도 스트레이트예요.</small></p></div>
-        <div class="si"><i>스킬</i><p><b>드로우 엔진</b>: 차례마다 1번, 좋은 카드를 찾는 기술.<br><b>필사의 수단</b>: 체력 10 이하일 때 전투마다 1번, 체력 3 회복 + 특수 효과.<br>둘은 같은 차례에 함께 못 써요.</p></div>
+        <div class="si"><i>스킬</i><p><b>카드 다시뽑기</b>: 차례마다 1번, 좋은 카드를 찾는 기술.<br><b>필사의 수단</b>: 체력 10 이하일 때 전투마다 1번, 체력 3 회복 + 특수 효과.<br>둘은 같은 차례에 함께 못 써요.</p></div>
         <div class="si"><i>몬스터</i><p>두 사람 차례가 모두 끝나면 살아 있는 적들이 <b>공격력만큼</b> 체력을 깎아요. 화면 위 "다음 몬스터 공격"을 확인하세요.</p></div>
         <div class="si"><i>요령</i><p><b>조합 찾기</b> 버튼을 누르면 낼 수 있는 족보를 자동으로 골라 줘요. 캐릭터·적 그림을 누르면 자세한 설명이 나와요.</p></div>
       </div>
