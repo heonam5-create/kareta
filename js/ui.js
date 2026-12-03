@@ -66,7 +66,7 @@
   // ---------- 타이틀 ----------
   $('#bSolo').onclick = () => { C.mode = 'solo'; C.seat = 0; C.S = K.newState('solo'); C.lastSeq = -1; C.S.players[0].name = '플레이어 1'; C.S.players[1].name = '플레이어 2'; afterState(); };
   $('#bOnline').onclick = () => startHost();
-  $('#bRules').onclick = () => showRules();
+  $('#bRules').onclick = () => showSummary();
   $('#bSet').onclick = () => showSettings();
   $('#bBack').onclick = () => { if (C.mode !== 'solo' && !confirm('방에서 나갈까요?')) return; location.href = BASE; };
 
@@ -175,6 +175,7 @@
     $('#lobbyMsg').textContent = C.mode === 'guest' ? '방장이 시작하기를 기다리는 중…' : (!S.players[1].on ? '친구에게 초대 링크를 보내세요' : !ready ? '두 사람 모두 캐릭터를 고르세요 (길게 누르면 능력 설명)' : '준비 완료!');
   }
   $('#bStart').onclick = () => send({ type: 'start' });
+  $('#bSum').onclick = () => showSummary();
 
   // ---------- 게임 화면 ----------
   function render() {
@@ -380,6 +381,7 @@
       const key = 'intro' + S.fight + '_' + S.seq;
       if (!md.dataset.introShown || md.dataset.introShown !== 'f' + S.fight + 'p' + S.planet + S.order.join()) {
         md.dataset.introShown = 'f' + S.fight + 'p' + S.planet + S.order.join();
+        if (S.fight === 0 && !C.sumShown) { C.sumShown = true; showSummary(() => { md.dataset.introShown = ''; phaseModals(C.S, viewSeat()); }); return; }
         const P0 = PLANETS[S.planet];
         const flips = S.first.flips.map(f => `${K.cardName(f[0])} vs ${K.cardName(f[1])}`).join(', ');
         const b = modal(`<h3>${P0.name} — ${S.fight === 2 ? '보스전' : '전투 ' + (S.fight + 1)}</h3>
@@ -408,11 +410,11 @@
           <img class="full" src="img/${PLANETS[S.planet].layout}.webp">
           <button class="btn gold" id="mAgain">${C.mode === 'guest' ? '방장이 다시 시작할 때까지 대기' : '다시 하기 (행성·캐릭터 고르기)'}</button>`);
         md.dataset.k = 'result';
-        b.querySelector('#mAgain').onclick = () => { if (C.mode === 'guest') return closeModal(); closeModal(); send({ type: 'again' }); };
+        b.querySelector('#mAgain').onclick = () => { C.sumShown = false; if (C.mode === 'guest') return closeModal(); closeModal(); send({ type: 'again' }); };
       }
       return;
     }
-    if (cur === 'intro' || cur === 'cleared' || cur === 'result') closeModal();
+    if (cur === 'intro' || cur === 'cleared' || cur === 'result' || cur === 'summary') closeModal();
     if (!pd || pd.type === 'sel' || !canAct(pd.who)) { if (cur.startsWith('p_')) closeModal(); return; }
     const key = 'p_' + pd.type + '_' + S.seq;
     if (cur === key) return;
@@ -495,7 +497,7 @@
     const b = modal(`<h3>${d.name}</h3><img class="full" src="img/${d.img}.webp"><p>체력 ${Math.max(0, e.hp)}/${e.max} · 다음 공격 ${e.dead ? '-' : K.previewAtk(S, e)}</p>${notes.length ? '<ul>' + notes.map(n => `<li>${n}</li>`).join('') + '</ul>' : ''}<button class="btn" id="mNo">닫기</button>`);
     b.querySelector('#mNo').onclick = closeModal;
   }
-  function showRules() {
+  function showRules(after) {
     const b = modal(`<h3>게임 방법</h3>
     <p><b>카레타</b>는 트럼프 카드 한 벌과 포커 족보로 하는 <b>2인 협동</b> 게임입니다. 두 사람은 <b>체력 20을 함께</b> 씁니다. 0이 되면 패배!</p>
     <p><b>캐릭터</b>마다 찾는 족보가 다릅니다.<br>붐파르: 투 페어(4장) 4피해 · 크니벨: 트리플(3장) 3피해 · 크라-라: 플러시(5장) 5피해 · 시클롭프: 스트레이트(5장) 5피해<br>공격에 쓴 카드 중 <b>그림카드(J·Q·K) 1장당 +1 피해</b>. A는 K보다 높지만 A-2-3-4-5 스트레이트도 됩니다.</p>
@@ -507,28 +509,55 @@
     <p><b>행성 특수 규칙</b></p>${Object.values(PLANETS).map(p => `<div class="skillbox"><b>${p.name} — ${p.mech}</b>\n${esc(p.text)}</div>`).join('')}
     <div class="skillbox"><b>로보드롬 부품 (주사위)</b>\n${Object.entries(UPGRADES).map(([k, v]) => k + '. ' + v).join('\n')}</div>
     <p><small>원작: KARETA, Made by Reebalt. 그림은 원작 프린트앤플레이 자료를 사용했습니다.</small></p>
-    <button class="btn" id="mNo">닫기</button>`);
-    b.querySelector('#mNo').onclick = closeModal;
+    <button class="btn" id="mNo">${after ? '알겠어요, 시작!' : '닫기'}</button>`);
+    if (after) $('#modal').dataset.k = 'summary';
+    b.querySelector('#mNo').onclick = () => { closeModal(); if (after) after(); };
   }
   function showSettings() {
-    const b = modal(`<h3>설정</h3><div class="vol">효과음 <input type="range" min="0" max="1" step="0.05" id="vS" value="${SND.vol.sfx}"></div><div class="vol">배경음 <input type="range" min="0" max="1" step="0.05" id="vB" value="${SND.vol.bgm}"></div>
-      <div class="vol">내 이름 <input id="vN" maxlength="10" value="${esc(myName())}" placeholder="이름" style="flex:1;padding:6px;font-size:15px"></div>
+    const tr = SND.TRACKS.map(t => `<button class="trk ${SND.vol.track === t.id ? 'on' : ''}" data-t="${t.id}">${t.name}</button>`).join('') + `<button class="trk ${!SND.vol.track ? 'on' : ''}" data-t="0">끄기</button>`;
+    const b = modal(`<h3>소리·음악 설정</h3>
+      <div class="sethead">배경음 고르기</div><div class="trks">${tr}</div>
+      <div class="vol"><span>배경음 크기</span><input type="range" min="0" max="1" step="0.05" id="vB" value="${SND.vol.bgm}"><b id="vBv">${Math.round(SND.vol.bgm * 100)}</b></div>
+      <div class="vol"><span>효과음 크기</span><input type="range" min="0" max="1" step="0.05" id="vS" value="${SND.vol.sfx}"><b id="vSv">${Math.round(SND.vol.sfx * 100)}</b></div>
+      <div class="vol"><span>내 이름</span><input id="vN" maxlength="10" value="${esc(myName())}" placeholder="이름" style="flex:1;padding:6px;font-size:15px"></div>
       ${C.mode === 'host' ? `<button class="btn gold" id="mInv">친구 초대 링크 다시 보내기</button>` : ''}
       ${C.mode && C.S && C.S.phase !== 'lobby' && C.mode !== 'guest' ? '<button class="btn red" id="mQuit">게임 포기 (처음으로)</button>' : ''}
       <button class="btn" id="mNo">닫기</button>`);
-    b.querySelector('#vS').oninput = e => { SND.setVol('sfx', +e.target.value); SND.play('click'); };
-    b.querySelector('#vB').oninput = e => SND.setVol('bgm', +e.target.value);
+    b.querySelectorAll('.trk').forEach(x => x.onclick = () => { SND.unlock(); SND.setVol('track', +x.dataset.t); if (+x.dataset.t && SND.vol.bgm === 0) { SND.setVol('bgm', .4); b.querySelector('#vB').value = .4; b.querySelector('#vBv').textContent = 40; } b.querySelectorAll('.trk').forEach(y => y.classList.toggle('on', y === x)); });
+    b.querySelector('#vS').oninput = e => { SND.setVol('sfx', +e.target.value); b.querySelector('#vSv').textContent = Math.round(e.target.value * 100); };
+    b.querySelector('#vS').onchange = () => SND.play('draw');
+    b.querySelector('#vB').oninput = e => { SND.setVol('bgm', +e.target.value); b.querySelector('#vBv').textContent = Math.round(e.target.value * 100); };
     b.querySelector('#vN').onchange = e => { localStorage.setItem('kareta_name', e.target.value.trim()); };
     if (b.querySelector('#mInv')) b.querySelector('#mInv').onclick = share;
     if (b.querySelector('#mQuit')) b.querySelector('#mQuit').onclick = () => { if (confirm('게임을 포기하고 처음 화면으로 갈까요?')) { if (C.mode === 'host') localStorage.removeItem('kareta_host_' + C.code); location.href = BASE; } };
     b.querySelector('#mNo').onclick = closeModal;
+  }
+  function showSummary(after) {
+    const S = C.S;
+    const mine = S && S.players && C.mode ? S.players[C.mode === 'solo' ? 0 : C.seat] : null;
+    const b = modal(`<h3>게임 방법 한눈에 보기</h3>
+      <div class="sum">
+        <div class="si"><i>목표</i><p>두 사람이 <b>체력 20을 함께</b> 씁니다. 전투 1 → 전투 2 → <b>보스전</b>을 이기면 승리! 체력이 0이 되면 패배. 전투 사이에 체력은 회복되지 않아요.</p></div>
+        <div class="si"><i>준비</i><p>전투마다 덱을 섞고, 1장씩 뒤집어 <b>높은 사람이 먼저</b> 합니다. 각자 6장을 받고, 원하면 손패를 <b>맞바꿀</b> 수 있어요.</p></div>
+        <div class="si"><i>내 차례</i><p>① 카드 1장을 자동으로 뽑아요.<br>② 아래 행동을 원하는 순서로 해요.<br>③ <b>턴 종료</b> — 손패가 7장보다 많으면 7장으로 버려요.</p></div>
+        <div class="si"><i>공격</i><p>내 캐릭터의 <b>족보</b>를 내면 적 하나에게 피해! 차례마다 <b>최대 2번</b>. 그림카드(J·Q·K) 1장당 <b>+1 피해</b>. 쓴 장수만큼 다시 뽑아요.</p></div>
+        <div class="si"><i>족보</i><p>붐파르 <b>투 페어</b>(4장) 4피해 · 크니벨 <b>트리플</b>(3장) 3피해<br>크라-라 <b>플러시</b>(같은 무늬 5장) 5피해 · 시클롭프 <b>스트레이트</b>(연속 5장) 5피해<br><small>A는 가장 높지만 A-2-3-4-5도 스트레이트예요.</small></p></div>
+        <div class="si"><i>스킬</i><p><b>드로우 엔진</b>: 차례마다 1번, 좋은 카드를 찾는 기술.<br><b>필사의 수단</b>: 체력 10 이하일 때 전투마다 1번, 체력 3 회복 + 특수 효과.<br>둘은 같은 차례에 함께 못 써요.</p></div>
+        <div class="si"><i>몬스터</i><p>두 사람 차례가 모두 끝나면 살아 있는 적들이 <b>공격력만큼</b> 체력을 깎아요. 화면 위 "다음 몬스터 공격"을 확인하세요.</p></div>
+        <div class="si"><i>요령</i><p><b>조합 찾기</b> 버튼을 누르면 낼 수 있는 족보를 자동으로 골라 줘요. 캐릭터·적 그림을 누르면 자세한 설명이 나와요.</p></div>
+      </div>
+      ${S && S.planet && S.phase !== undefined ? `<div class="skillbox"><b>이번 행성: ${PLANETS[S.planet].name} — ${PLANETS[S.planet].mech}</b>\n${esc(PLANETS[S.planet].text)}</div>` : ''}
+      <div class="row"><button class="btn gold" id="mOk2">${after ? '알겠어요, 시작!' : '닫기'}</button><button class="btn" id="mFull">자세한 규칙</button></div>`);
+    $('#modal').dataset.k = after ? 'summary' : '';
+    b.querySelector('#mOk2').onclick = () => { closeModal(); if (after) after(); };
+    b.querySelector('#mFull').onclick = () => showRules(after);
   }
   function showLog() {
     const S = C.S;
     const b = modal(`<h3>게임 기록</h3><div class="logl">${S.log.slice().reverse().map(l => `<div>${esc(l)}</div>`).join('')}</div><button class="btn" id="mNo">닫기</button>`);
     b.querySelector('#mNo').onclick = closeModal;
   }
-  $('#bLog').onclick = showLog; $('#bHelp').onclick = showRules; $('#bMenu').onclick = showSettings;
+  $('#bLog').onclick = showLog; $('#bHelp').onclick = () => showSummary(); $('#bMenu').onclick = showSettings;
 
   // ---------- 연출 ----------
   function rectOf(sel) { const e = typeof sel === 'string' ? document.querySelector(sel) : sel; return e ? e.getBoundingClientRect() : null; }
@@ -573,8 +602,8 @@
         return 180;
       }
       case 'turn': SND.play('turn'); if (S.phase === 'turn') banner((C.mode !== 'solo' && e.w === C.seat) ? '내 차례!' : cn(S, e.w) + '의 차례'); return 500;
-      case 'endturn': return 100;
-      case 'skill': SND.play('power'); banner(e.de ? `${CHARS[e.de].de}!` : `${CHARS[e.dm].dm}!`); return 500;
+      case 'endturn': SND.play('endturn'); return 120;
+      case 'skill': SND.play('skill'); banner(e.de ? `${CHARS[e.de].de}!` : `${CHARS[e.dm].dm}!`); return 500;
       case 'attack': {
         SND.play('attack');
         if (C.mode !== 'solo' && e.w !== C.seat) { // 친구의 공격: 동료 칸에서 날아옴
@@ -586,8 +615,8 @@
       case 'armor': SND.play('armor'); floatAt(rectOf(enemyEl(e.id)), '갑옷!', 'info'); return 250;
       case 'hit': SND.play(e.n >= 6 ? 'power' : 'place'); anim(enemyEl(e.id), 'shake'); floatAt(rectOf(enemyEl(e.id)), '-' + e.n); return 380;
       case 'kill': SND.play('kill'); return 350;
-      case 'split': SND.play('flip'); e.kids.forEach(k => anim(enemyEl(k), 'born')); return 400;
-      case 'spawn': SND.play('place'); anim(enemyEl(e.id), 'born'); floatAt(rectOf(enemyEl(e.id)), '+1 슬라임', 'info'); return 350;
+      case 'split': SND.play('split'); e.kids.forEach(k => anim(enemyEl(k), 'born')); return 400;
+      case 'spawn': SND.play('spawn'); anim(enemyEl(e.id), 'born'); floatAt(rectOf(enemyEl(e.id)), '+1 슬라임', 'info'); return 350;
       case 'explode': SND.play('explode'); flash(true); floatAt(rectOf(enemyEl(e.id)), '폭발!', 'info'); return 400;
       case 'eatk': anim(enemyEl(e.id), 'lunge'); if (e.n > 0) SND.play('hit'); return 420;
       case 'hurt': flash(); anim($('#top'), 'shake'); floatAt(rectOf('#hpText'), '-' + e.n); if (navigator.vibrate) try { navigator.vibrate(60); } catch (x) {} return 300;
@@ -598,19 +627,19 @@
         if (!md.dataset.k) {
           const b = modal(`<h3>부품 주사위!</h3><div class="dicebox" id="dv">?</div><p id="dt"></p><button class="btn gold" id="mNo">확인</button>`);
           md.dataset.k = 'dice';
-          let i = 0; const seq = e.rolls; const tick = setInterval(() => { b.querySelector('#dv').textContent = 1 + Math.floor(Math.random() * 6); if (++i > 8) { clearInterval(tick); b.querySelector('#dv').textContent = seq.join(' → '); b.querySelector('#dt').innerHTML = `<b>부품 ${e.up}</b>: ${UPGRADES[e.up]}${seq.length > 1 ? '<br><small>(이미 가진 부품이 나와 다시 굴림)</small>' : ''}`; SND.play('win', { vol: .5 }); } }, 70);
+          let i = 0; const seq = e.rolls; const tick = setInterval(() => { b.querySelector('#dv').textContent = 1 + Math.floor(Math.random() * 6); if (++i > 8) { clearInterval(tick); b.querySelector('#dv').textContent = seq.join(' → '); b.querySelector('#dt').innerHTML = `<b>부품 ${e.up}</b>: ${UPGRADES[e.up]}${seq.length > 1 ? '<br><small>(이미 가진 부품이 나와 다시 굴림)</small>' : ''}`; SND.play('ok'); } }, 70);
           b.querySelector('#mNo').onclick = () => { closeModal(); render(); };
         } else toast(`부품 ${e.up}: ${UPGRADES[e.up]}`);
         return 900;
       }
-      case 'plunder': SND.play('discard'); toast(`약탈! ${cn(S, e.w)}의 ${e.cards.map(K.cardName).join(' ')} 빼앗김`); return 500;
+      case 'plunder': SND.play('plunder'); toast(`약탈! ${cn(S, e.w)}의 ${e.cards.map(K.cardName).join(' ')} 빼앗김`); return 500;
       case 'reveal': SND.play('reveal'); document.querySelectorAll('#reveal .pc').forEach((x, i) => { x.style.animationDelay = i * 60 + 'ms'; anim(x, 'newcard'); }); return 400;
-      case 'bet': SND.play(e.ok ? 'heal' : 'error'); floatAt(rectOf('#status'), e.ok ? '적중!' : '실패!', e.ok ? 'heal' : ''); return 300;
+      case 'bet': SND.play(e.ok ? 'ok' : 'fail'); floatAt(rectOf('#status'), e.ok ? '적중!' : '실패!', e.ok ? 'heal' : ''); return 300;
       case 'discard': SND.play('discard'); return 150;
-      case 'give': SND.play('discard'); floatAt(rectOf('#buddy'), `카드 ${e.n}장 →`, 'info'); return 300;
-      case 'swap': SND.play('shuffle'); toast('손패를 맞바꿨습니다'); return 300;
-      case 'click': SND.play('click'); return 0;
-      case 'clear': SND.play('win'); banner('전투 승리!'); return 600;
+      case 'give': SND.play('give'); floatAt(rectOf('#buddy'), `카드 ${e.n}장 →`, 'info'); return 300;
+      case 'swap': SND.play('swap'); toast('손패를 맞바꿨습니다'); return 300;
+      case 'click': SND.play('toggle'); return 0;
+      case 'clear': SND.play('clear'); banner('전투 승리!'); return 600;
       case 'win': SND.play('win'); banner('행성 정복!'); return 600;
       case 'lose': SND.play('lose'); return 600;
     }
@@ -619,6 +648,7 @@
 
   window.addEventListener('resize', () => { if (C.S && C.S.phase !== 'lobby' && !$('#game').classList.contains('hidden')) renderHand(); });
 
+  document.addEventListener('click', e => { const b = e.target.closest('.btn,.ico,.trk,.hint,.adjrow button'); if (b && !b.disabled) SND.play('click'); }, true);
   // ---------- 시작 ----------
   const q = new URLSearchParams(location.search);
   if (q.get('r')) startGuest(q.get('r').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5));

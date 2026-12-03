@@ -12,7 +12,7 @@
 <meta property="og:url" content="https://heonam5-create.github.io/kareta/">
 <meta name="theme-color" content="#22263f">
 <link rel="icon" href="img/por_krahlah.webp">
-<link rel="stylesheet" href="css/style.css?v=1">
+<link rel="stylesheet" href="css/style.css?v=2">
 </head>
 <body>
 <div id="app">
@@ -27,8 +27,8 @@
     <div class="menu" id="titleMenu">
       <button class="btn big gold" id="bOnline">친구 초대해서 온라인 협동</button>
       <button class="btn big" id="bSolo">한 기기로 2명 플레이</button>
-      <button class="btn" id="bRules">게임 방법</button>
-      <button class="btn" id="bSet">소리 설정</button>
+      <button class="btn" id="bRules">게임 방법 요약</button>
+      <button class="btn" id="bSet">소리·음악 설정</button>
     </div>
     <div class="credit">원작 KARETA · Made by Reebalt (프린트앤플레이) · 한글판</div>
   </section>
@@ -39,6 +39,7 @@
       <button class="btn small" id="bBack">← 처음으로</button>
       <div id="roomBox"></div>
     </div>
+    <button class="btn sumbtn" id="bSum">게임 방법 한눈에 보기 (처음이면 꼭 읽어 보세요)</button>
     <h2>1. 행성 고르기 <small id="planetWho"></small></h2>
     <div id="planets" class="planets"></div>
     <div id="planetText" class="paper ptext"></div>
@@ -73,9 +74,9 @@
 <div id="modal" class="hidden"><div class="mbox"></div></div>
 <div id="toast"></div>
 <script src="vendor/peerjs.min.js"></script>
-<script src="js/engine.js?v=1"></script>
-<script src="js/audio.js?v=1"></script>
-<script src="js/net.js?v=1"></script>
-<script src="js/ui.js?v=1"></script>
+<script src="js/engine.js?v=2"></script>
+<script src="js/audio.js?v=2"></script>
+<script src="js/net.js?v=2"></script>
+<script src="js/ui.js?v=2"></script>
 </body>
 </html>

@@ -1,9 +1,13 @@
-// 효과음 (첨부된 효과음 파일만 사용)
+// 효과음·배경음 (사용자가 첨부한 파일만 사용)
 (function (G) {
-  const NAMES = ['shuffle', 'deal', 'draw', 'flip', 'place', 'select', 'discard', 'kill', 'heal', 'dice', 'turn', 'win', 'lose', 'power', 'armor', 'explode', 'hit', 'attack', 'reveal', 'click', 'error', 'notify'];
+  const NAMES = ['shuffle', 'deal', 'draw', 'flip', 'select', 'discard', 'attack', 'place', 'power', 'kill', 'skill', 'armor', 'hit', 'explode', 'heal', 'dice', 'turn', 'endturn', 'reveal', 'click', 'toggle', 'error', 'notify', 'ok', 'fail', 'split', 'spawn', 'plunder', 'give', 'clear', 'win', 'lose', 'swap'];
+  const TRACKS = [
+    { id: 1, name: '던전 1' }, { id: 2, name: '던전 2' }, { id: 3, name: '던전 3' }, { id: 4, name: '던전 4' }, { id: 5, name: '던전 5' }
+  ];
   let ctx = null, gain = null; const buf = {}; let loading = false;
-  const vol = { sfx: +(localStorage.getItem('kareta_sfx') ?? 0.8), bgm: +(localStorage.getItem('kareta_bgm') ?? 0.35) };
-  let bgm = null;
+  const num = (k, d) => { const v = localStorage.getItem(k); return v === null || isNaN(+v) ? d : +v; };
+  const vol = { sfx: num('kareta_sfx', 0.8), bgm: num('kareta_bgm2', 0.4), track: num('kareta_track', 1) };
+  let bgm = null, unlocked = false;
   function unlock() {
     if (!ctx) {
       try { ctx = new (window.AudioContext || window.webkitAudioContext)(); gain = ctx.createGain(); gain.gain.value = vol.sfx; gain.connect(ctx.destination); } catch (e) { return; }
@@ -11,10 +15,19 @@
     if (ctx.state === 'suspended') ctx.resume();
     if (!loading) {
       loading = true;
-      NAMES.forEach(n => fetch('snd/' + n + '.mp3').then(r => r.arrayBuffer()).then(a => new Promise((ok, no) => ctx.decodeAudioData(a, ok, no))).then(b => buf[n] = b).catch(() => {}));
+      NAMES.forEach(n => fetch('snd/' + n + '.mp3?v=2').then(r => r.arrayBuffer()).then(a => new Promise((ok, no) => ctx.decodeAudioData(a, ok, no))).then(b => buf[n] = b).catch(() => {}));
     }
-    if (!bgm) { bgm = new Audio('snd/bgm.mp3'); bgm.loop = true; bgm.volume = vol.bgm; }
-    if (vol.bgm > 0 && bgm.paused) bgm.play().catch(() => {});
+    unlocked = true;
+    startBgm();
+  }
+  function startBgm() {
+    if (!unlocked) return;
+    if (!vol.track || vol.bgm <= 0) { if (bgm) bgm.pause(); return; }
+    const src = 'snd/bgm' + vol.track + '.mp3';
+    if (!bgm) { bgm = new Audio(); bgm.loop = true; }
+    if (!bgm.src.endsWith(src)) { bgm.src = src; }
+    bgm.volume = vol.bgm;
+    if (bgm.paused && !document.hidden) bgm.play().catch(() => {});
   }
   function play(n, opt) {
     if (!ctx || !buf[n] || vol.sfx <= 0) return;
@@ -25,11 +38,12 @@
     } catch (e) {}
   }
   function setVol(k, v) {
-    vol[k] = v; localStorage.setItem('kareta_' + k, v);
+    vol[k] = v;
+    localStorage.setItem(k === 'bgm' ? 'kareta_bgm2' : k === 'track' ? 'kareta_track' : 'kareta_sfx', v);
     if (k === 'sfx' && gain) gain.gain.value = v;
-    if (k === 'bgm' && bgm) { bgm.volume = v; if (v > 0 && bgm.paused) bgm.play().catch(() => {}); if (v === 0) bgm.pause(); }
+    if (k === 'bgm' || k === 'track') startBgm();
   }
   ['pointerdown', 'touchend', 'keydown'].forEach(t => document.addEventListener(t, unlock, { passive: true }));
-  document.addEventListener('visibilitychange', () => { if (!bgm) return; if (document.hidden) bgm.pause(); else if (vol.bgm > 0) bgm.play().catch(() => {}); });
-  G.SND = { play, setVol, vol, unlock };
+  document.addEventListener('visibilitychange', () => { if (!bgm) return; if (document.hidden) bgm.pause(); else startBgm(); });
+  G.SND = { play, setVol, vol, unlock, TRACKS };
 })(window);
